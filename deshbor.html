@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 Ultra Smart Dashboard - Asif Chowdhury</title>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+
+    <script>
+        if (sessionStorage.getItem('authenticated') !== 'true') {
+            window.location.href = 'index.html';
+        }
+    </script>
+
+    <style>
+        :root { --neon-blue: #00d2ff; --neon-green: #39ff14; --neon-red: #ff3131; }
+        body { font-family: 'Rajdhani', sans-serif; background: radial-gradient(circle at top, #1a2a6c, #b21f1f, #fdbb2d); background-attachment: fixed; color: white; margin: 0; padding: 20px 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; overflow-x: hidden; }
+        
+        /* --- ১ নং পরিবর্তন: Developer Link স্টাইল --- */
+        .top-nav { width: 90%; max-width: 1200px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .dev-link { 
+            text-decoration: none; 
+            color: white; 
+            font-family: 'Orbitron'; 
+            font-size: 1.1rem; 
+            font-weight: bold; 
+            display: flex; 
+            align-items: center; 
+            gap: 8px;
+            text-shadow: 0 0 10px var(--neon-blue);
+        }
+        .dev-link i { font-size: 1.4rem; color: #1877F2; }
+
+        .nav-btn { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; padding: 8px 15px; border-radius: 20px; cursor: pointer; font-size: 0.8rem; font-family: 'Rajdhani'; transition: 0.3s; }
+        .nav-btn:hover { background: var(--neon-blue); color: black; }
+
+        #clock { font-family: 'Orbitron', sans-serif; font-size: 2.2rem; text-shadow: 0 0 10px var(--neon-blue); margin-bottom: 5px; }
+        
+        .container { display: flex; overflow-x: auto; gap: 20px; padding: 20px; width: 100%; max-width: 1200px; scroll-snap-type: x mandatory; scrollbar-width: none; justify-content: flex-start; }
+        .container::-webkit-scrollbar { display: none; }
+        @media (min-width: 1024px) { .container { justify-content: center; overflow-x: visible; } }
+
+        .card { flex: 0 0 85%; max-width: 350px; scroll-snap-align: center; background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(15px); border-radius: 35px; padding: 25px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        
+        .status-circle { width: 120px; height: 120px; border-radius: 50%; border: 4px solid var(--neon-red); margin: 0 auto 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: 0.5s; background: rgba(0,0,0,0.3); }
+        .status-circle.on { border-color: var(--neon-green); box-shadow: 0 0 20px var(--neon-green); }
+        .cd-time { font-size: 1.1rem; font-weight: bold; font-family: 'Orbitron'; }
+
+        .manual-controls { display: flex; gap: 10px; margin-bottom: 20px; }
+        .btn { flex: 1; padding: 14px; border: none; border-radius: 18px; cursor: pointer; font-weight: bold; color: white; transition: 0.1s; font-size: 0.8rem; text-transform: uppercase; }
+        .btn-on { background: linear-gradient(45deg, #00b09b, #96c93d); }
+        .btn-off { background: linear-gradient(45deg, #ee0979, #ff6a00); }
+
+        .switch { position: relative; display: inline-block; width: 44px; height: 22px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #444; transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--neon-blue); }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        .time-row { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; background: rgba(0,0,0,0.3); padding: 8px; border-radius: 15px; }
+        .time-row input { 
+            background: rgba(0, 0, 0, 0.5); 
+            border: 1px solid var(--neon-blue); 
+            color: #fff; 
+            padding: 8px 2px; 
+            border-radius: 10px; 
+            width: 75px; 
+            text-align: center; 
+            font-family: Arial, sans-serif; 
+            font-size: 1.1rem; 
+            font-weight: bold; 
+            outline: none;
+        }
+        
+        /* --- ৩ নং পরিবর্তন: লাল গোল ক্রস বাটন --- */
+        .remove-row { 
+            background: var(--neon-red); 
+            color: white; 
+            width: 26px; 
+            height: 26px; 
+            border-radius: 50%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 16px; 
+            cursor: pointer; 
+            box-shadow: 0 0 10px rgba(255,0,0,0.5);
+            margin-left: 5px;
+            font-weight: bold;
+        }
+
+        .day-btn { width: 32px; height: 32px; border: none; background: rgba(255,255,255,0.1); color: white; border-radius: 8px; font-size: 0.65rem; cursor: pointer; }
+        .day-btn.active { background: var(--neon-blue); color: black; box-shadow: 0 0 10px var(--neon-blue); }
+        .save-btn { background: #fff; color: #000; width: 100%; padding: 14px; border-radius: 18px; font-weight: bold; border: none; cursor: pointer; transition: 0.3s; margin-top: 5px; }
+        .footer-branding { margin-top: 30px; padding: 20px; text-align: center; width: 100%; border-top: 1px solid rgba(255,255,255,0.1); font-family: 'Orbitron'; font-size: 0.7rem; color: rgba(255,255,255,0.4); }
+    </style>
+</head>
+<body>
+
+    <div class="top-nav">
+        <button class="nav-btn" onclick="changePass()"><i class="fas fa-key"></i> Key</button>
+        <a href="https://www.facebook.com/share/1KurBraxY5/" target="_blank" class="dev-link">
+            <i class="fab fa-facebook"></i> DEVELOPER
+        </a>
+        <button class="nav-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Exit</button>
+    </div>
+
+    <div id="clock">00:00:00 AM</div>
+    <div id="auth-msg" style="font-size: 0.75rem; color: var(--neon-green); margin-bottom: 10px; font-weight: bold;">CONNECTING...</div>
+
+    <div class="container" id="ui-container"></div>
+
+    <div class="footer-branding">POWERED BY <span style="color:var(--neon-blue)">ASIF CHOWDHURY</span></div>
+
+    <script>
+        function logout() { sessionStorage.clear(); window.location.href = 'index.html'; }
+
+        function changePass() {
+            const current = prompt("Enter Current Key:");
+            if(current === localStorage.getItem('master_key')) {
+                const newVal = prompt("Enter New Key:");
+                if(newVal && newVal.length >= 4) {
+                    localStorage.setItem('master_key', newVal);
+                    alert("Success! Key Updated.");
+                } else { alert("Minimum 4 characters required."); }
+            } else { alert("Invalid Current Key!"); }
+        }
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCXAwJmMplJZUyRFJSsMD9csyoLiqAciQc",
+            authDomain: "led-control-ff8d0.firebaseapp.com",
+            databaseURL: "https://led-control-ff8d0-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "led-control-ff8d0",
+            storageBucket: "led-control-ff8d0.firebasestorage.app",
+            messagingSenderId: "951699284898",
+            appId: "1:951699284898:web:9cecce1ac7e4f171f148fb"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        const pins = [12, 13, 14];
+        const daysLabel = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+        let localSchedules = {}; 
+        let pinStates = {};
+
+        function updateClock() {
+            const now = new Date();
+            const options = { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
+            document.getElementById('clock').innerText = now.toLocaleTimeString('en-US', options);
+            pins.forEach(pin => calculateCountdown(pin));
+        }
+        setInterval(updateClock, 1000);
+
+        function formatTimeInput(input) {
+            let val = input.value.replace(/\D/g, ''); 
+            if (val.length >= 3) input.value = val.slice(0, 2) + ":" + val.slice(2, 4);
+            else input.value = val;
+        }
+
+        firebase.auth().signInWithEmailAndPassword("asifchowdhurymdasif@gmail.com", "123456")
+            .then(() => {
+                document.getElementById('auth-msg').innerText = "✅ CLOUD ACTIVE";
+                renderUI();
+            });
+
+        function renderUI() {
+            const container = document.getElementById('ui-container');
+            pins.forEach(pin => {
+                const card = document.createElement('div');
+                card.className = `card card-${pin}`;
+                card.innerHTML = `
+                    <h3 style="text-align:center; margin:0 0 15px 0; font-family:'Orbitron'; font-size:1rem;">GPIO ${pin}</h3>
+                    <div class="status-circle" id="circle-${pin}">
+                        <span class="cd-time" id="timer-${pin}">...</span>
+                        </div>
+                    <div class="manual-controls">
+                        <button class="btn btn-on" onclick="manualControl(${pin}, 1)">ON</button>
+                        <button class="btn btn-off" onclick="manualControl(${pin}, 0)">OFF</button>
+                    </div>
+                    <div class="schedule-section">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                            <span style="font-size:0.9rem;">Scheduler</span>
+                            <label class="switch"><input type="checkbox" id="master-${pin}"><span class="slider"></span></label>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; margin-bottom:12px;">
+                            ${daysLabel.map((d, i) => `<button class="day-btn" id="d-${pin}-${i}" onclick="toggleDay(${pin}, ${i})">${d}</button>`).join('')}
+                        </div>
+                        <div id="time-list-${pin}"></div>
+                        <button onclick="addTimeRow(${pin})" style="width:100%; background:none; border:1px dashed var(--neon-blue); color:var(--neon-blue); padding:8px; border-radius:10px; margin-bottom:10px; cursor:pointer; font-size:0.8rem;">+ Add Slot</button>
+                        <button class="save-btn" onclick="saveSchedule(${pin})">SAVE SETTINGS</button>
+                    </div>
+                `;
+                container.appendChild(card);
+
+                db.ref(`board1/outputs/digital/${pin}`).on('value', s => {
+                    pinStates[pin] = s.val();
+                    document.getElementById(`circle-${pin}`).classList.toggle('on', s.val() === 1);
+                    calculateCountdown(pin);
+                });
+
+                db.ref(`schedules/gpio${pin}`).on('value', snap => {
+                    if(snap.exists()){
+                        const data = snap.val();
+                        localSchedules[pin] = data;
+                        document.getElementById(`master-${pin}`).checked = data.enabled;
+                        syncDaysUI(pin, data.days);
+                        renderTimeRows(pin, data.times);
+                        calculateCountdown(pin);
+                    }
+                });
+            });
+        }
+
+        function calculateCountdown(pin) {
+            const timerEl = document.getElementById(`timer-${pin}`);
+            const schedule = localSchedules[pin];
+            const currentState = pinStates[pin];
+
+            if (!schedule || !schedule.enabled) {
+                timerEl.innerText = currentState === 1 ? "ON" : "OFF";
+                return;
+            }
+
+            const now = new Date();
+            const currentDay = now.getDay();
+            const currentTimeInSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+
+            if (!schedule.days.includes(currentDay)) {
+                timerEl.innerText = currentState === 1 ? "ON" : "OFF";
+                return;
+            }
+
+            let nextTargetSec = null;
+            schedule.times.forEach(t => {
+                const onSec = convertToSeconds(t.onT, t.onP);
+                const offSec = convertToSeconds(t.offT, t.offP);
+                if (currentState === 0 && onSec > currentTimeInSec) {
+                    if (nextTargetSec === null || onSec < nextTargetSec) { nextTargetSec = onSec; }
+                } else if (currentState === 1 && offSec > currentTimeInSec) {
+                    if (nextTargetSec === null || offSec < nextTargetSec) { nextTargetSec = offSec; }
+                }
+            });
+
+            if (nextTargetSec !== null) {
+                const diff = nextTargetSec - currentTimeInSec;
+                const h = Math.floor(diff / 3600);
+                const m = Math.floor((diff % 3600) / 60);
+                const s = diff % 60;
+                timerEl.innerText = `${h > 0 ? h + ':' : ''}${m < 10 ? '0' + m : m}:${s < 10 ? '0' + s : s}`;
+            } else {
+                timerEl.innerText = currentState === 1 ? "ON" : "OFF";
+            }
+        }
+
+        function convertToSeconds(timeStr, ampm) {
+            let [h, m] = timeStr.split(':').map(Number);
+            if (ampm === "PM" && h !== 12) h += 12;
+            if (ampm === "AM" && h === 12) h = 0;
+            return h * 3600 + m * 60;
+        }
+
+        function addTimeRow(pin, onV="01:00", onP="PM", offV="01:01", offP="PM") {
+            const list = document.getElementById(`time-list-${pin}`);
+            const div = document.createElement('div');
+            div.className = 'time-row';
+            div.innerHTML = `
+                <input type="text" value="${onV}" maxlength="5" onkeyup="formatTimeInput(this)">
+                <select style="background:none; color:white; border:none; font-size:0.8rem; font-weight:bold;"><option ${onP=='AM'?'selected':''}>AM</option><option ${onP=='PM'?'selected':''}>PM</option></select>
+                <input type="text" value="${offV}" maxlength="5" onkeyup="formatTimeInput(this)">
+                <select style="background:none; color:white; border:none; font-size:0.8rem; font-weight:bold;"><option ${offP=='AM'?'selected':''}>AM</option><option ${offP=='PM'?'selected':''}>PM</option></select>
+                <div class="remove-row" onclick="this.parentElement.remove()">×</div>
+            `;
+            list.appendChild(div);
+        }
+
+        function renderTimeRows(pin, times) {
+            const list = document.getElementById(`time-list-${pin}`);
+            list.innerHTML = "";
+            if(times && times.length > 0) times.forEach(t => addTimeRow(pin, t.onT, t.onP, t.offT, t.offP));
+            else addTimeRow(pin);
+        }
+
+        function syncDaysUI(pin, days) {
+            for(let i=0; i<7; i++) document.getElementById(`d-${pin}-${i}`).classList.remove('active');
+            if(days) days.forEach(d => document.getElementById(`d-${pin}-${d}`).classList.add('active'));
+        }
+
+        function toggleDay(pin, d) { document.getElementById(`d-${pin}-${d}`).classList.toggle('active'); }
+        function manualControl(pin, state) { db.ref(`board1/outputs/digital/${pin}`).set(state); }
+
+        function saveSchedule(pin) {
+            const days = [];
+            for(let i=0; i<7; i++) if(document.getElementById(`d-${pin}-${i}`).classList.contains('active')) days.push(i);
+            const times = [];
+            document.querySelectorAll(`#time-list-${pin} .time-row`).forEach(row => {
+                const ins = row.querySelectorAll('input');
+                const sels = row.querySelectorAll('select');
+                times.push({ onT: ins[0].value, onP: sels[0].value, offT: ins[1].value, offP: sels[1].value });
+            });
+            db.ref(`schedules/gpio${pin}`).set({ enabled: document.getElementById(`master-${pin}`).checked, days: days, times: times })
+              .then(() => alert("✅ CLOUD UPDATED!"));
+        }
+    </script>
+</body>
+</html>

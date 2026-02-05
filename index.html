@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Security Login</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root { 
+            --neon-blue: #00d2ff; 
+            --neon-red: #ff3131; 
+        }
+        
+        body { 
+            margin: 0; 
+            background: radial-gradient(circle at top, #1a2a6c, #b21f1f, #fdbb2d); 
+            background-attachment: fixed;
+            height: 100vh; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            /* সাধারণ এবং স্পষ্ট ফন্ট */
+            font-family: Arial, Helvetica, sans-serif; 
+            overflow: hidden; 
+        }
+
+        .login-box { 
+            background: rgba(0, 0, 0, 0.75); 
+            backdrop-filter: blur(15px); 
+            padding: 40px; 
+            border-radius: 30px; 
+            border: 1px solid rgba(255,255,255,0.1); 
+            text-align: center; 
+            width: 340px; 
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5); 
+        }
+
+        .icon-circle {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            border: 2px solid var(--neon-blue);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+        }
+
+        .icon-circle i {
+            font-size: 2rem;
+            color: white;
+        }
+
+        h2 { 
+            color: white; 
+            font-size: 1.5rem; 
+            margin-bottom: 25px; 
+            font-weight: bold;
+        }
+
+        input { 
+            width: 100%; 
+            background: rgba(255,255,255,0.1); 
+            border: 1px solid rgba(255,255,255,0.2); 
+            padding: 15px; 
+            border-radius: 12px; 
+            color: white; 
+            text-align: center; 
+            font-size: 1.2rem; 
+            outline: none; 
+            transition: 0.3s; 
+            box-sizing: border-box; 
+            margin-bottom: 20px; 
+        }
+
+        input:focus { 
+            border-color: var(--neon-blue);
+            background: rgba(0,0,0,0.5);
+        }
+
+        .btn { 
+            width: 100%; 
+            padding: 15px; 
+            background: #00d2ff; 
+            border: none; 
+            color: black; 
+            font-size: 1rem; 
+            font-weight: bold; 
+            cursor: pointer; 
+            border-radius: 12px; 
+            transition: 0.3s; 
+            text-transform: uppercase;
+        }
+
+        .btn:hover { 
+            background: white;
+            box-shadow: 0 0 20px var(--neon-blue); 
+        }
+
+        #msg { 
+            color: var(--neon-red); 
+            font-size: 0.9rem; 
+            margin-top: 15px; 
+            display: none; 
+        }
+
+        .footer-text {
+            position: absolute;
+            bottom: 20px;
+            font-size: 0.8rem;
+            color: rgba(255,255,255,0.6);
+            letter-spacing: 1px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="login-box">
+        <div class="icon-circle">
+            <i class="fas fa-lock"></i>
+        </div>
+        <h2>Admin Access</h2>
+        
+        <input type="password" id="passInput" placeholder="Enter Password" autofocus>
+        
+        <button class="btn" onclick="checkAuth()">Login Now</button>
+        
+        <div id="msg">Access Denied! Incorrect Password.</div>
+    </div>
+
+    <div class="footer-text">SECURED BY ASIF CHOWDHURY</div>
+
+    <script>
+        // ডিফল্ট পাসওয়ার্ড '1234'
+        if(!localStorage.getItem('master_key')) {
+            localStorage.setItem('master_key', '1234');
+        }
+
+        function checkAuth() {
+            const input = document.getElementById('passInput').value;
+            const savedKey = localStorage.getItem('master_key');
+            
+            if(input === savedKey) {
+                sessionStorage.setItem('authenticated', 'true');
+                window.location.href = 'deshbor.html'; 
+            } else {
+                const msg = document.getElementById('msg');
+                msg.style.display = 'block';
+                document.getElementById('passInput').value = '';
+                
+                // ভুল হলে বক্সটি একটু কাঁপবে
+                document.querySelector('.login-box').animate([
+                    { transform: 'translateX(-5px)' },
+                    { transform: 'translateX(5px)' }
+                ], { duration: 100, iterations: 4 });
+                
+                setTimeout(() => msg.style.display = 'none', 3000);
+            }
+        }
+
+        document.getElementById('passInput').addEventListener('keypress', (e) => {
+            if(e.key === 'Enter') checkAuth();
+        });
+    </script>
+</body>
+</html>
